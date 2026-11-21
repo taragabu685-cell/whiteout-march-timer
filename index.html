@@ -25,13 +25,14 @@ h3{font-size:1rem;margin:18px 0 8px}.form-grid{display:grid;grid-template-column
 .timer-panel.idle .timer,.timer-panel.idle .event:empty{display:none}.timer-panel.idle .remaining{font-size:1.05rem;color:var(--muted);font-weight:650}
 .ins-order{margin:14px auto 0;max-width:460px;text-align:left;display:grid;gap:6px}.ins-order:empty{display:none}.ins-order-title{color:var(--muted);font-size:.88rem;text-align:center}.order-row{display:grid;grid-template-columns:2em 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-radius:9px;background:#101a27;font-variant-numeric:tabular-nums}.order-row.next{outline:2px solid var(--gold)}.order-row.landed{opacity:.6}.order-rank{font-weight:800;color:var(--gold);text-align:center}.order-name{font-weight:700;overflow-wrap:anywhere}.order-name small{display:block;font-weight:500;color:var(--muted);font-size:.8rem}.order-land{font-weight:700;color:var(--orange);text-align:right}.enemy-rank{display:inline-block;margin-bottom:8px;padding:2px 10px;border-radius:999px;background:#3a2f12;color:var(--gold);font-weight:800;font-size:.9rem}.enemy-rank:empty{display:none}
 .adjust-row{display:flex;justify-content:center;align-items:center;gap:10px;margin:4px 0 6px}.adjust-btn{min-width:84px;padding:12px 10px;font-size:1.1rem;font-variant-numeric:tabular-nums}.adjust-label{color:var(--muted);font-size:.85rem;line-height:1.4;min-width:6.5em}.enemy-card .adjust-row{justify-content:flex-start;margin-top:8px}.enemy-card .adjust-btn{min-width:64px;padding:8px;font-size:.95rem}
+.tab{padding:12px 6px}.timer.utc-clock{font-size:clamp(3.4rem,16vw,7rem);color:#fff}.utc-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.utc-row{border:1px solid var(--line);border-radius:12px;padding:10px;background:#152030}.utc-out{margin-top:8px;line-height:1.6;font-variant-numeric:tabular-nums}.utc-out strong{color:var(--gold);font-size:1.15rem}.utc-quick{margin-top:10px}#tab-utc .field{max-width:260px}
 .ins-sub{color:var(--muted);font-size:1.05rem;margin-top:8px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
 <h1>ホワイトアウト・サバイバル</h1>
 <p class="subtitle">同時着弾 行軍タイマー</p>
-<nav class="tabs" role="tablist"><button type="button" class="tab" role="tab" data-tab="sync" aria-selected="true">同時着弾</button><button type="button" class="tab" role="tab" data-tab="insert" aria-selected="false">差し込み</button></nav>
+<nav class="tabs" role="tablist"><button type="button" class="tab" role="tab" data-tab="sync" aria-selected="true">同時着弾</button><button type="button" class="tab" role="tab" data-tab="insert" aria-selected="false">差し込み</button><button type="button" class="tab" role="tab" data-tab="utc" aria-selected="false">UTC時刻</button></nav>
 <div id="tab-sync" class="tab-page">
 <section class="panel">
 <h2>プレイヤー設定</h2>
@@ -80,6 +81,33 @@ h3{font-size:1rem;margin:18px 0 8px}.form-grid{display:grid;grid-template-column
 </div>
 <div class="controls"><label class="voice"><input type="checkbox" id="insVoice">秒数を読み上げ（次に出発する集結のみ）</label></div>
 <div id="insError" class="error" role="alert"></div>
+</section>
+</div>
+<div id="tab-utc" class="tab-page" hidden>
+<section class="panel timer-panel" id="utcPanel" aria-live="polite">
+<div class="phase">現在のUTC時刻（ゲーム内の時刻）</div>
+<div id="utcClock" class="timer utc-clock">--:--:--</div>
+<div id="utcLocal" class="hint"></div>
+<div class="adjust-row"><button type="button" class="adjust-btn" data-utc-offset="-1">−1秒</button><span id="utcOffsetLabel" class="adjust-label">補正なし</span><button type="button" class="adjust-btn" data-utc-offset="1">＋1秒</button></div>
+<div id="utcEvent" class="event"></div>
+<div class="next-label" id="utcNextLabel">次の出発</div>
+<div id="utcNextPlayer" class="next-player">---</div>
+<div id="utcRemaining" class="remaining">---</div>
+<div id="utcWakeStatus" class="hint"></div>
+</section>
+<section class="panel">
+<h2>着弾時刻から出発時刻を計算</h2>
+<p class="hint">着弾させたい時刻（UTC）と行軍時間から、何時何分何秒（UTC）に出発すればよいかを計算します。</p>
+<label class="field">着弾時刻（UTC）<input type="text" id="utcLanding" class="time-input" inputmode="decimal" placeholder="例：13:30:00"></label>
+<div class="start-from utc-quick"><span class="hint">今から</span><button type="button" class="small" data-utc-plus="1">＋1分</button><button type="button" class="small" data-utc-plus="3">＋3分</button><button type="button" class="small" data-utc-plus="5">＋5分</button><button type="button" class="small" data-utc-plus="10">＋10分</button></div>
+<h3>行軍する人</h3>
+<div id="utcRows" class="utc-rows"></div>
+<div class="controls"><button type="button" id="utcAddBtn">＋ 行追加</button><button type="button" id="utcImportBtn">同時着弾タブの人を読み込む</button></div>
+<div id="utcError" class="error" role="alert"></div>
+<div class="controls"><button type="button" class="primary" id="utcStartBtn">▶ 開始</button><button type="button" id="utcResetBtn">リセット</button><label class="voice"><input type="checkbox" id="utcVoice">秒数を読み上げ</label></div>
+<p class="hint">「開始」を押すと、出発時刻になったときに画面の点滅（と読み上げ）で知らせます。出発時刻の計算と表示は、開始しなくても常に更新されます。</p>
+<div class="controls"><button type="button" id="utcCopyBtn">出発時刻をコピー</button></div>
+<p id="utcCopyNote" class="copy-note" aria-live="polite"></p>
 </section>
 </div>
 <footer>入力内容はこのブラウザ内に保存されます。他の人の入力とは共有されません。</footer>
@@ -246,8 +274,8 @@ function stopLoop(){if(rafId!==null)cancelAnimationFrame(rafId);rafId=null;}
 // タイマーの計時には関与しないため、使えない端末でもタイマーはそのまま動く。
 let wakeLock=null;
 // 同時着弾タブ・差し込みタブのどちらかのタイマーが動いていれば実行中とみなす
-function isActive(){return mode==='countdown'||mode==='running'||insAnyRunning();}
-function setWakeText(text){$('wakeStatus').textContent=text;$('insWakeStatus').textContent=text;}
+function isActive(){return mode==='countdown'||mode==='running'||insAnyRunning()||utcArmed;}
+function setWakeText(text){$('wakeStatus').textContent=text;$('insWakeStatus').textContent=text;$('utcWakeStatus').textContent=text;}
 async function requestWakeLock(){
  if(!('wakeLock'in navigator)){setWakeText('この端末は画面消灯防止に未対応です（画面の自動消灯にご注意ください）');return;}
  if(wakeLock)return;
@@ -540,18 +568,187 @@ $('insMyTime').addEventListener('blur',()=>normalizeInsertTime($('insMyTime')));
 $('insAddBtn').addEventListener('click',()=>{addEnemyCard();saveInsert();});
 $('insResetAllBtn').addEventListener('click',resetAllInsert);
 document.querySelectorAll('#insAdjust [data-adjust]').forEach(b=>b.addEventListener('click',()=>adjustEnemy(insFocusTimer,Number(b.dataset.adjust))));
+// ===== UTC時刻タブ =====
+// ゲーム内の時刻（UTC）を表示し、着弾させたいUTC時刻と行軍時間から出発時刻を計算する。
+//   出発時刻 = 着弾時刻 − 行軍時間
+// 端末の時計（Date.now()）を基準にする。端末の時計とゲームの時計に差があるときは ±1秒 で補正できる。
+// 秒の切り替わりはUTCの整数秒に合わせて判定し、秒が飛んでも出発を取りこぼさない。
+const UTC_KEY='whiteoutMarchTimer_utc_v1';
+let utcOffset=0;let utcRows=[];let utcArmed=false;let utcFired=new Set();let utcRaf=null;let utcLastSec=null;let utcLandingEpoch=null;let utcSpoken=null;let utcCurrentTab='sync';
+function utcNowMs(){return Date.now()+utcOffset*1000;}
+function fmtClock(sec){sec=((sec%86400)+86400)%86400;const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;}
+function fmtLocal(epochSec){return new Date(epochSec*1000).toLocaleTimeString('ja-JP',{hour12:false});}
+const LOCAL_LABEL=new Date().getTimezoneOffset()===-540?'日本時間':'端末の時刻';
+// 「13:30:00」「13:30」「133000」「1330」、全角や「.」区切りも受け付けて、1日の中の秒にする
+function parseClock(value){
+ const s=String(value).trim().replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[：．.。､、,，\s]+/g,':').replace(/^:|:$/g,'');
+ let h,m,sec;
+ let mt=s.match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/);
+ if(mt){h=+mt[1];m=+mt[2];sec=mt[3]===undefined?0:+mt[3];}
+ else if(/^\d{4}$/.test(s)){h=+s.slice(0,2);m=+s.slice(2);sec=0;}
+ else if(/^\d{6}$/.test(s)){h=+s.slice(0,2);m=+s.slice(2,4);sec=+s.slice(4);}
+ else return null;
+ if(h>23||m>59||sec>59)return null;
+ return h*3600+m*60+sec;
+}
+// 1日の中の秒を、今に最も近い未来（1分前までは今日扱い）のUTC時刻（エポック秒）にする
+function landingEpochFrom(daySec,nowSec){
+ const midnight=Math.floor(nowSec/86400)*86400;let ep=midnight+daySec;
+ if(ep<nowSec-60)ep+=86400;
+ return ep;
+}
+function saveUtc(){
+ const rows=utcRows.map(r=>({name:r.nameInput.value,time:r.timeInput.value}));
+ try{localStorage.setItem(UTC_KEY,JSON.stringify({landing:$('utcLanding').value,offset:utcOffset,rows}));}catch(e){}
+}
+function addUtcRow(name='',time=''){
+ const row=document.createElement('div');row.className='utc-row';
+ const head=document.createElement('div');head.className='enemy-head';
+ const nameInput=document.createElement('input');nameInput.type='text';nameInput.className='name-input';nameInput.maxLength=30;nameInput.placeholder='名前';nameInput.value=name;nameInput.setAttribute('aria-label','名前');
+ const timeInput=document.createElement('input');timeInput.type='text';timeInput.className='time-input';timeInput.inputMode='decimal';timeInput.placeholder='行軍 1:23';timeInput.value=time;timeInput.setAttribute('aria-label','行軍時間 分:秒');
+ const delBtn=document.createElement('button');delBtn.type='button';delBtn.className='small danger';delBtn.textContent='削除';
+ head.append(nameInput,timeInput,delBtn);
+ const out=document.createElement('div');out.className='utc-out';
+ row.append(head,out);$('utcRows').append(row);
+ const r={row,nameInput,timeInput,delBtn,out,key:''};utcRows.push(r);
+ [nameInput,timeInput].forEach(el=>el.addEventListener('input',onUtcInput));
+ timeInput.addEventListener('blur',()=>{const s=parseTime(timeInput.value);if(s!==null&&timeInput.value!==formatTime(s)){timeInput.value=formatTime(s);onUtcInput();}});
+ delBtn.addEventListener('click',()=>{if(utcArmed)return;utcRows.splice(utcRows.indexOf(r),1);row.remove();onUtcInput();});
+ return r;
+}
+function onUtcInput(){saveUtc();utcLastSec=null;renderUtc(true);}
+// 入力から各人の出発時刻を計算する（着弾時刻が未入力・不正なら null）
+function computeUtcPlan(nowSec){
+ const daySec=parseClock($('utcLanding').value);
+ if(daySec===null)return {error:$('utcLanding').value.trim()?'着弾時刻を「時:分:秒」で入力してください（例：13:30:00）。':'着弾時刻（UTC）を入力してください。',list:[]};
+ const landing=utcArmed&&utcLandingEpoch!==null?utcLandingEpoch:landingEpochFrom(daySec,nowSec);
+ const list=utcRows.map((r,i)=>{const name=r.nameInput.value.trim()||`${i+1}人目`;const march=parseTime(r.timeInput.value);return {r,i,name,march,dep:march===null?null:landing-march};});
+ return {landing,list,error:null};
+}
+function renderUtc(force=false){
+ const nowMs=utcNowMs();const nowSec=Math.floor(nowMs/1000);
+ if(!force&&nowSec===utcLastSec)return;
+ utcLastSec=nowSec;
+ $('utcClock').textContent=fmtClock(nowSec);
+ $('utcLocal').textContent=`${LOCAL_LABEL} ${fmtLocal(nowSec)}`;
+ const plan=computeUtcPlan(nowSec);
+ if(plan.error&&!utcArmed){$('utcError').textContent=plan.error;}
+ else{const bad=plan.list.filter(x=>x.march===null&&x.r.timeInput.value.trim());$('utcError').textContent=bad.length?`${bad[0].name}：行軍時間を「分:秒」で入力してください（例：1:23）。`:'';}
+ // 出発の判定（開始中のみ点滅・読み上げ）
+ if(utcArmed&&!plan.error){
+  const firedNow=[];let late=0;
+  plan.list.forEach(x=>{if(x.dep!==null&&nowSec>=x.dep&&!utcFired.has(x.r)){utcFired.add(x.r);firedNow.push(x.name);late=Math.max(late,nowSec-x.dep);}});
+  if(firedNow.length){
+   $('utcEvent').textContent=`${firedNow.join('・')} 出発！`+(late>0?`（${late}秒遅れて検出）`:'');
+   flashPanel($('utcPanel'));if(late===0)speakSecond(0);
+  }
+ }
+ // 各行の表示（着弾時刻が不正なときは全員「---」）
+ if(plan.error)utcRows.forEach(r=>{const t='出発：---';if(r.key!==t){r.key=t;r.out.textContent=t;}});
+ plan.list.forEach(x=>{
+  let text;
+  if(plan.error||x.march===null)text='出発：---';
+  else{
+   const left=x.dep-nowSec;const done=utcArmed?utcFired.has(x.r):left<=0;
+   text=`出発 <strong>${fmtClock(x.dep)}</strong> UTC（${LOCAL_LABEL} ${fmtLocal(x.dep)}）`+(done?'　<span class="done">✓ 出発済み</span>':`　あと ${left} 秒`);
+  }
+  if(x.r.key!==text){x.r.key=text;x.r.out.innerHTML=text;}
+ });
+ // 次の出発
+ const pending=plan.error?[]:plan.list.filter(x=>x.dep!==null&&(utcArmed?!utcFired.has(x.r):x.dep>nowSec)).sort((a,b)=>a.dep-b.dep||a.i-b.i);
+ if(pending.length){
+  const next=pending[0];const same=pending.filter(x=>x.dep===next.dep).map(x=>x.name);const left=next.dep-nowSec;
+  $('utcNextLabel').textContent=`次の出発（${fmtClock(next.dep)} UTC）`;$('utcNextPlayer').textContent=same.join('・');$('utcRemaining').textContent=`あと ${left} 秒`;
+  if(utcArmed&&left<=10&&left>0){const key=next.dep+':'+left;if(utcSpoken!==key){utcSpoken=key;speakSecond(left);}}
+ }else{
+  $('utcNextLabel').textContent='次の出発';$('utcNextPlayer').textContent=plan.error?'---':(plan.list.some(x=>x.dep!==null)?'全員出発済み':'---');
+  $('utcRemaining').textContent=plan.error?'':`着弾 ${fmtClock(plan.landing)} UTC`;
+  if(utcArmed&&!plan.error){stopUtcAlerts();$('utcEvent').textContent=$('utcEvent').textContent||'全員出発しました';}
+ }
+}
+function utcLoop(){
+ renderUtc();
+ if(!utcArmed&&utcCurrentTab!=='utc'){utcRaf=null;return;}
+ utcRaf=requestAnimationFrame(utcLoop);
+}
+function ensureUtcLoop(){if(utcRaf===null)utcLoop();}
+function setUtcRunningUI(active){
+ $('utcStartBtn').disabled=active;$('utcStartBtn').textContent=active?'実行中…':'▶ 開始';
+ [$('utcLanding'),$('utcAddBtn'),$('utcImportBtn'),...document.querySelectorAll('[data-utc-plus]')].forEach(el=>el.disabled=active);
+ utcRows.forEach(r=>[r.nameInput,r.timeInput,r.delBtn].forEach(el=>el.disabled=active));
+}
+function startUtc(){
+ if(utcArmed)return;
+ const nowSec=Math.floor(utcNowMs()/1000);const plan=computeUtcPlan(nowSec);
+ if(plan.error){$('utcError').textContent=plan.error;return;}
+ const valid=plan.list.filter(x=>x.dep!==null);
+ if(!valid.length){$('utcError').textContent='行軍時間を「分:秒」で入力してください（例：1:23）。';return;}
+ if(!valid.some(x=>x.dep>nowSec)){$('utcError').textContent='全員の出発時刻を過ぎています。着弾時刻を見直してください。';return;}
+ utcLandingEpoch=plan.landing;utcFired=new Set(valid.filter(x=>x.dep<=nowSec).map(x=>x.r));// 開始時点で過ぎている人は出発済み扱い
+ utcArmed=true;utcSpoken=null;$('utcEvent').textContent='';setUtcRunningUI(true);
+ requestWakeLock();utcLastSec=null;ensureUtcLoop();
+}
+function stopUtcAlerts(){utcArmed=false;utcLandingEpoch=null;setUtcRunningUI(false);releaseWakeLockIfIdle();}
+function resetUtc(){stopUtcAlerts();utcFired=new Set();$('utcEvent').textContent='';utcLastSec=null;renderUtc(true);}
+function setLandingFromNow(min){
+ const nowSec=Math.floor(utcNowMs()/1000);
+ // 今からN分後を、ちょうど0秒に切り上げる
+ $("utcLanding").value=fmtClock(Math.ceil((nowSec+min*60)/60)*60);onUtcInput();
+}
+function adjustUtcOffset(d){
+ utcOffset+=d;$('utcOffsetLabel').textContent=utcOffset===0?'補正なし':`補正 ${utcOffset>0?'＋':'−'}${Math.abs(utcOffset)}秒`;
+ saveUtc();utcLastSec=null;renderUtc(true);
+}
+async function copyUtc(){
+ const nowSec=Math.floor(utcNowMs()/1000);const plan=computeUtcPlan(nowSec);
+ if(plan.error){$('utcCopyNote').textContent=plan.error;return;}
+ const lines=[`【着弾 ${fmtClock(plan.landing)} UTC】`,...plan.list.filter(x=>x.dep!==null).sort((a,b)=>a.dep-b.dep||a.i-b.i).map(x=>`${x.name}：${fmtClock(x.dep)} 出発（行軍 ${formatTime(x.march)}）`)];
+ const text=lines.join('\n');let ok=false;
+ try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);ok=true;}}catch(e){}
+ if(!ok){const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();try{ok=document.execCommand('copy');}catch(e){}ta.remove();}
+ $('utcCopyNote').textContent=ok?'コピーしました！チャット欄に貼り付けてください。':text;
+}
+function importSyncPlayers(){
+ try{
+  const players=readPlayers();
+  utcRows.forEach(r=>r.row.remove());utcRows=[];
+  players.forEach(p=>addUtcRow(p.name,formatTime(p.time)));onUtcInput();$('utcError').textContent='';
+ }catch(e){$('utcError').textContent='同時着弾タブ：'+e.message;}
+}
+function loadUtc(){
+ let d=null;try{d=JSON.parse(localStorage.getItem(UTC_KEY)||'null');}catch(e){}
+ if(d&&typeof d==='object'){
+  $('utcLanding').value=String(d.landing||'');utcOffset=Number.isInteger(d.offset)?d.offset:0;
+  (Array.isArray(d.rows)&&d.rows.length?d.rows:[{name:'自分',time:''}]).forEach(r=>addUtcRow(String(r.name||''),String(r.time||'')));
+ }else addUtcRow('自分','1:00');
+ adjustUtcOffset(0);
+}
+$('utcLanding').addEventListener('input',onUtcInput);
+$('utcLanding').addEventListener('blur',()=>{const s=parseClock($('utcLanding').value);if(s!==null&&$('utcLanding').value!==fmtClock(s)){$('utcLanding').value=fmtClock(s);onUtcInput();}});
+document.querySelectorAll('[data-utc-plus]').forEach(b=>b.addEventListener('click',()=>setLandingFromNow(Number(b.dataset.utcPlus))));
+document.querySelectorAll('[data-utc-offset]').forEach(b=>b.addEventListener('click',()=>adjustUtcOffset(Number(b.dataset.utcOffset))));
+$('utcAddBtn').addEventListener('click',()=>{addUtcRow();onUtcInput();});
+$('utcImportBtn').addEventListener('click',importSyncPlayers);
+$('utcStartBtn').addEventListener('click',startUtc);$('utcResetBtn').addEventListener('click',resetUtc);
+$('utcCopyBtn').addEventListener('click',copyUtc);
+$('utcVoice').addEventListener('change',()=>{$('voiceEnabled').checked=$('utcVoice').checked;$('insVoice').checked=$('utcVoice').checked;onVoiceToggle();});
+$('voiceEnabled').addEventListener('change',()=>{$('utcVoice').checked=$('voiceEnabled').checked;});
+$('insVoice').addEventListener('change',()=>{$('utcVoice').checked=$('insVoice').checked;});
+$('utcPanel').addEventListener('animationend',e=>{if(e.animationName==='panelFlash')$('utcPanel').classList.remove('panel-flash');});
 // タブ切り替え（どちらのタブのタイマーも、切り替えても止まらない）
 const TAB_KEY='whiteoutMarchTimer_tab';
 function showTab(name){
  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===name)));
- $('tab-sync').hidden=name!=='sync';$('tab-insert').hidden=name!=='insert';
+ $('tab-sync').hidden=name!=='sync';$('tab-insert').hidden=name!=='insert';$('tab-utc').hidden=name!=='utc';
+ utcCurrentTab=name;if(name==='utc'){utcLastSec=null;ensureUtcLoop();}
  try{localStorage.setItem(TAB_KEY,name);}catch(e){}
 }
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>showTab(t.dataset.tab)));
 
 loadData();calculate(false);resetTimer();
 loadInsert();renderInsertFocus();
-{let t='sync';try{t=localStorage.getItem(TAB_KEY)||'sync';}catch(e){}showTab(t==='insert'?'insert':'sync');}
+loadUtc();
+{let t='sync';try{t=localStorage.getItem(TAB_KEY)||'sync';}catch(e){}showTab(['insert','utc'].includes(t)?t:'sync');}
 })();
 </script>
 </body>
