@@ -26,6 +26,7 @@ h3{font-size:1rem;margin:18px 0 8px}.form-grid{display:grid;grid-template-column
 .ins-order{margin:14px auto 0;max-width:460px;text-align:left;display:grid;gap:6px}.ins-order:empty{display:none}.ins-order-title{color:var(--muted);font-size:.88rem;text-align:center}.order-row{display:grid;grid-template-columns:2em 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-radius:9px;background:#101a27;font-variant-numeric:tabular-nums}.order-row.next{outline:2px solid var(--gold)}.order-row.landed{opacity:.6}.order-rank{font-weight:800;color:var(--gold);text-align:center}.order-name{font-weight:700;overflow-wrap:anywhere}.order-name small{display:block;font-weight:500;color:var(--muted);font-size:.8rem}.order-land{font-weight:700;color:var(--orange);text-align:right}.enemy-rank{display:inline-block;margin-bottom:8px;padding:2px 10px;border-radius:999px;background:#3a2f12;color:var(--gold);font-weight:800;font-size:.9rem}.enemy-rank:empty{display:none}
 .adjust-row{display:flex;justify-content:center;align-items:center;gap:10px;margin:4px 0 6px}.adjust-btn{min-width:84px;padding:12px 10px;font-size:1.1rem;font-variant-numeric:tabular-nums}.adjust-label{color:var(--muted);font-size:.85rem;line-height:1.4;min-width:6.5em}.enemy-card .adjust-row{justify-content:flex-start;margin-top:8px}.enemy-card .adjust-btn{min-width:64px;padding:8px;font-size:.95rem}
 .tab{padding:12px 6px}.timer.utc-clock{font-size:clamp(3.4rem,16vw,7rem);color:#fff}.utc-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.utc-row{border:1px solid var(--line);border-radius:12px;padding:10px;background:#152030}.utc-out{margin-top:8px;line-height:1.6;font-variant-numeric:tabular-nums}.utc-out strong{color:var(--gold);font-size:1.15rem}.utc-quick{margin-top:10px}#tab-utc .field{max-width:260px}
+.mode-row{display:flex;gap:6px;margin-bottom:8px}.mode-btn{flex:1}.mode-btn[aria-pressed="true"]{background:#1e805a;border-color:#39b987;color:#fff}
 .ins-sub{color:var(--muted);font-size:1.05rem;margin-top:8px;font-variant-numeric:tabular-nums}
 </style>
 </head>
@@ -68,7 +69,7 @@ h3{font-size:1rem;margin:18px 0 8px}.form-grid{display:grid;grid-template-column
 </section>
 <section class="panel">
 <h2>敵の集結</h2>
-<p class="hint">ゲーム内の集結の残り時間が「集結残時間」の表示になった瞬間に、その集結の「開始」を押してください。集結ごとに別々に動きます。</p>
+<p class="hint">ゲーム内の集結の残り時間が「集結残時間」の表示になった瞬間に、その集結の「開始」を押してください。集結ごとに別々に動きます。敵がすでに行軍を始めているときは「行軍中から」に切り替え、敵の着弾までの残り時間に合わせて開始できます。</p>
 <div id="insEnemyList" class="enemy-list"></div>
 <div class="controls"><button type="button" id="insAddBtn">＋ 敵の集結を追加</button><button type="button" id="insResetAllBtn">すべてリセット</button></div>
 </section>
@@ -344,7 +345,7 @@ const INSERT_KEY='whiteoutMarchTimer_insert_v1';
 let insRaf=null;let insSpoken=null;let insLastEventAt=0;
 function insAnyRunning(){return insTimers.some(t=>t.running);}
 function saveInsert(){
- const enemies=insTimers.map(t=>({name:t.nameInput.value,time:t.timeInput.value,start:t.fromInput.value}));
+ const enemies=insTimers.map(t=>({name:t.nameInput.value,time:t.timeInput.value,start:t.fromInput.value,mode:t.mode,land:t.landInput.value}));
  try{localStorage.setItem(INSERT_KEY,JSON.stringify({my:$('insMyTime').value,gap:$('insGap').value,enemies}));}catch(e){}
 }
 function onInsertInput(){saveInsert();insTimers.forEach(t=>{if(!t.running)renderEnemyPlan(t);});}
@@ -360,6 +361,15 @@ function readCommon(){
 function readEnemyPlan(t){
  const {my,gap}=readCommon();
  const name=t.nameInput.value.trim()||'敵';
+ // 行軍中モード：敵がすでに出発した後、ゲーム内の「着弾までの残り」に合わせて開始する。
+ //   自軍の出発 = 着弾までの残り + 指定秒数 − 自分の行軍時間（開始から何秒後か）
+ if(t.mode==='march'){
+  const land=parseTime(t.landInput.value);
+  if(land===null||land<1)throw new Error('敵の着弾までの残り時間を「分:秒」か秒数で入力してください（例：0:40、40）。');
+  const depart=land+gap-my;
+  if(depart<0)throw new Error(`間に合いません。敵の着弾まで ${formatTime(my-gap)} 以上残っているときに開始してください（自分の行軍 ${formatTime(my)}）。`);
+  return {name,enemy:null,my,gap,from:0,lead:null,depart,enemyLand:land,myLand:land+gap,march:true};
+ }
  const enemy=parseTime(t.timeInput.value);
  if(enemy===null)throw new Error('敵の行軍時間を「分:秒」で入力してください（例：0:30）。');
  const from=parseTime(t.fromInput.value);
@@ -377,18 +387,24 @@ function describeLead(lead){
 function renderEnemyPlan(t){
  try{
   const p=readEnemyPlan(t);t.errorEl.textContent='';$('insError').textContent='';
-  t.planEl.innerHTML=describeLead(p.lead);
+  t.planEl.innerHTML=p.march?`敵の着弾まで残り ${formatTime(p.enemyLand)} の瞬間に開始 → <strong>開始から ${p.depart} 秒後</strong> に出発（敵の着弾残り <strong>${formatTime(p.enemyLand-p.depart)}</strong> で出発）`:describeLead(p.lead);
   if(!t.finished)t.statusEl.textContent=`開始から ${p.depart} 秒後に出発`;
   return p;
  }catch(e){t.planEl.textContent='';t.errorEl.textContent=e.message;return null;}
 }
 function setEnemyRunningUI(t,active){
  t.startBtn.disabled=active;t.startBtn.textContent=active?'実行中…':'▶ 開始';
- [t.nameInput,t.timeInput,t.fromInput,t.delBtn,...t.fromBtns].forEach(el=>el.disabled=active);
+ [t.nameInput,t.timeInput,t.fromInput,t.delBtn,...t.fromBtns,t.landInput,...t.landBtns,...t.modeBtns].forEach(el=>el.disabled=active);
  t.card.classList.toggle('running',active);
  t.adjRow.hidden=!active;
 }
-function addEnemyCard(name='',time='',start='2:00'){
+function applyEnemyMode(t){
+ const march=t.mode==='march';
+ t.modeBtns.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===t.mode)));
+ t.fromRow.hidden=march;t.landRow.hidden=!march;
+ t.timeInput.placeholder=march?'不要':'行軍 0:30';
+}
+function addEnemyCard(name='',time='',start='2:00',mode='rally',landVal='0:30'){
  const card=document.createElement('div');card.className='enemy-card';
  const head=document.createElement('div');head.className='enemy-head';
  const nameInput=document.createElement('input');nameInput.type='text';nameInput.className='name-input';nameInput.maxLength=30;nameInput.placeholder='敵の名前';nameInput.value=name;nameInput.setAttribute('aria-label','敵の名前');
@@ -400,6 +416,15 @@ function addEnemyCard(name='',time='',start='2:00'){
  const fromBtns=['2:00','1:00','0:30'].map(v=>{const b=document.createElement('button');b.type='button';b.className='small';b.textContent=v;return b;});
  const fromInput=document.createElement('input');fromInput.type='text';fromInput.className='time-input';fromInput.inputMode='decimal';fromInput.value=start;fromInput.setAttribute('aria-label','集結残時間（開始を押すときの集結の残り時間）');
  fromRow.append(fromLabel,...fromBtns,fromInput);
+ // 開始の基準：集結中（集結残時間）／行軍中（敵の着弾までの残り）
+ const modeRow=document.createElement('div');modeRow.className='mode-row';
+ const modeBtns=[['rally','集結中から'],['march','行軍中から']].map(([v,l])=>{const b=document.createElement('button');b.type='button';b.className='small mode-btn';b.dataset.mode=v;b.textContent=l;return b;});
+ modeRow.append(...modeBtns);
+ const landRow=document.createElement('div');landRow.className='start-from';
+ const landLabel=document.createElement('span');landLabel.className='hint';landLabel.textContent='敵の着弾までの残り（ゲーム内の行軍表示）';
+ const landBtns=['1:00','0:45','0:30','0:20'].map(v=>{const b=document.createElement('button');b.type='button';b.className='small';b.textContent=v;return b;});
+ const landInput=document.createElement('input');landInput.type='text';landInput.className='time-input';landInput.inputMode='decimal';landInput.value=landVal;landInput.setAttribute('aria-label','敵の着弾までの残り時間');
+ landRow.append(landLabel,...landBtns,landInput);
  const planEl=document.createElement('div');planEl.className='enemy-plan';
  const ctrl=document.createElement('div');ctrl.className='controls';
  const startBtn=document.createElement('button');startBtn.type='button';startBtn.className='primary';startBtn.textContent='▶ 開始';
@@ -413,13 +438,17 @@ function addEnemyCard(name='',time='',start='2:00'){
  adjRow.append(adjMinus,adjPlus,adjLabel);
  const rankEl=document.createElement('div');rankEl.className='enemy-rank';
  const errorEl=document.createElement('div');errorEl.className='error';
- card.append(rankEl,head,fromRow,planEl,ctrl,statusEl,adjRow,errorEl);
+ card.append(rankEl,modeRow,head,fromRow,landRow,planEl,ctrl,statusEl,adjRow,errorEl);
  $('insEnemyList').append(card);
- const t={card,nameInput,timeInput,fromInput,fromBtns,delBtn,startBtn,planEl,statusEl,errorEl,rankEl,adjRow,adjLabel,adjust:0,running:false,finished:false,plan:null,start:0,lastSec:null,departed:false};
+ const t={card,nameInput,timeInput,fromInput,fromBtns,landInput,landBtns,landRow,fromRow,modeBtns,mode,delBtn,startBtn,planEl,statusEl,errorEl,rankEl,adjRow,adjLabel,adjust:0,running:false,finished:false,plan:null,start:0,lastSec:null,departed:false};
  insTimers.push(t);
  [nameInput,timeInput,fromInput].forEach(el=>el.addEventListener('input',onInsertInput));
  [timeInput,fromInput].forEach(el=>el.addEventListener('blur',()=>normalizeInsertTime(el)));
  fromBtns.forEach(b=>b.addEventListener('click',()=>{fromInput.value=b.textContent;onInsertInput();}));
+ landBtns.forEach(b=>b.addEventListener('click',()=>{landInput.value=b.textContent;onInsertInput();}));
+ landInput.addEventListener('input',onInsertInput);landInput.addEventListener('blur',()=>normalizeInsertTime(landInput));
+ modeBtns.forEach(b=>b.addEventListener('click',()=>{if(t.running)return;t.mode=b.dataset.mode;applyEnemyMode(t);onInsertInput();}));
+ applyEnemyMode(t);
  delBtn.addEventListener('click',()=>{if(t.running)return;insTimers.splice(insTimers.indexOf(t),1);card.remove();saveInsert();renderInsertFocus();});
  startBtn.addEventListener('click',()=>startEnemy(t));
  resetBtn.addEventListener('click',()=>resetEnemy(t));
@@ -557,7 +586,7 @@ function loadInsert(){
  if(d&&typeof d==='object'){
   $('insMyTime').value=String(d.my||'');$('insGap').value=d.gap===undefined||d.gap===''?'1':String(d.gap);
   const list=Array.isArray(d.enemies)&&d.enemies.length?d.enemies:[{}];
-  list.forEach(e=>addEnemyCard(String(e.name||''),String(e.time||''),String(e.start||d.start||'2:00')));
+  list.forEach(e=>addEnemyCard(String(e.name||''),String(e.time||''),String(e.start||d.start||'2:00'),e.mode==='march'?'march':'rally',String(e.land||'0:30')));
  }else{$('insMyTime').value='0:35';addEnemyCard('敵A','0:30','2:00');addEnemyCard('敵B','0:45','2:00');}
 }
 // 読み上げのON/OFFは両方のタブで共通にする
