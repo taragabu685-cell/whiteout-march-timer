@@ -26,7 +26,7 @@ h3{font-size:1rem;margin:18px 0 8px}.form-grid{display:grid;grid-template-column
 .timer-panel.idle .timer,.timer-panel.idle .event:empty{display:none}.timer-panel.idle .remaining{font-size:1.05rem;color:var(--muted);font-weight:650}
 .ins-order{margin:14px auto 0;max-width:460px;text-align:left;display:grid;gap:6px}.ins-order:empty{display:none}.ins-order-title{color:var(--muted);font-size:.88rem;text-align:center}.order-row{display:grid;grid-template-columns:2em 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-radius:9px;background:#101a27;font-variant-numeric:tabular-nums}.order-row.next{outline:2px solid var(--gold)}.order-row.landed{opacity:.6}.order-rank{font-weight:800;color:var(--gold);text-align:center}.order-name{font-weight:700;overflow-wrap:anywhere}.order-name small{display:block;font-weight:500;color:var(--muted);font-size:.8rem}.order-land{font-weight:700;color:var(--orange);text-align:right}.enemy-rank{display:inline-block;margin-bottom:8px;padding:2px 10px;border-radius:999px;background:#3a2f12;color:var(--gold);font-weight:800;font-size:.9rem}.enemy-rank:empty{display:none}
 .adjust-row{display:flex;justify-content:center;align-items:center;gap:10px;margin:4px 0 6px}.adjust-btn{min-width:84px;padding:12px 10px;font-size:1.1rem;font-variant-numeric:tabular-nums}.adjust-label{color:var(--muted);font-size:.85rem;line-height:1.4;min-width:6.5em}.enemy-card .adjust-row{justify-content:flex-start;margin-top:8px}.enemy-card .adjust-btn{min-width:64px;padding:8px;font-size:.95rem}
-.tab{padding:12px 6px}.timer.utc-clock{font-size:clamp(3.4rem,16vw,7rem);color:#fff}.utc-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.utc-row{border:1px solid var(--line);border-radius:12px;padding:10px;background:#152030}.utc-out{margin-top:8px;line-height:1.6;font-variant-numeric:tabular-nums}.utc-out strong{color:var(--gold);font-size:1.15rem}.utc-quick{margin-top:10px}#tab-utc .field{max-width:260px}
+.tab{padding:12px 6px}.timer.utc-clock{font-size:clamp(3.4rem,16vw,7rem);color:#fff}.utc-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.utc-row{border:1px solid var(--line);border-radius:12px;padding:10px;background:#152030}.utc-out{margin-top:8px;line-height:1.6;font-variant-numeric:tabular-nums}.utc-out strong{color:var(--gold);font-size:1.15rem}.utc-quick{margin-top:10px}.utc-quick #utcPlusMin{width:72px;padding:7px 8px}#tab-utc .field{max-width:260px}
 .mode-row{display:flex;gap:6px;margin-bottom:8px}.mode-btn{flex:1}.mode-btn[aria-pressed="true"]{background:#1e805a;border-color:#39b987;color:#fff}
 .ins-sub{color:var(--muted);font-size:1.05rem;margin-top:8px;font-variant-numeric:tabular-nums}
 </style>
@@ -101,7 +101,7 @@ h3{font-size:1rem;margin:18px 0 8px}.form-grid{display:grid;grid-template-column
 <h2>着弾時刻から出発時刻を計算</h2>
 <p class="hint">着弾させたい時刻（UTC）と行軍時間から、何時何分何秒（UTC）に出発すればよいかを計算します。</p>
 <label class="field">着弾時刻（UTC）<input type="text" id="utcLanding" class="time-input" inputmode="decimal" placeholder="例：13:30:00"></label>
-<div class="start-from utc-quick"><span class="hint">今から</span><button type="button" class="small" data-utc-plus="1">＋1分</button><button type="button" class="small" data-utc-plus="3">＋3分</button><button type="button" class="small" data-utc-plus="5">＋5分</button><button type="button" class="small" data-utc-plus="10">＋10分</button></div>
+<div class="start-from utc-quick"><span class="hint">今から</span><button type="button" class="small" data-utc-plus="1">＋1分</button><button type="button" class="small" data-utc-plus="3">＋3分</button><button type="button" class="small" data-utc-plus="5">＋5分</button><button type="button" class="small" data-utc-plus="10">＋10分</button><input type="number" id="utcPlusMin" min="1" max="1440" step="1" inputmode="numeric" placeholder="分" aria-label="今から何分後"><button type="button" class="small" id="utcPlusBtn">分後</button></div>
 <h3>行軍する人</h3>
 <div id="utcRows" class="utc-rows"></div>
 <div class="controls"><button type="button" id="utcAddBtn">＋ 行追加</button><button type="button" id="utcImportBtn">同時着弾タブの人を読み込む</button></div>
@@ -704,7 +704,7 @@ function utcLoop(){
 function ensureUtcLoop(){if(utcRaf===null)utcLoop();}
 function setUtcRunningUI(active){
  $('utcStartBtn').disabled=active;$('utcStartBtn').textContent=active?'実行中…':'▶ 開始';
- [$('utcLanding'),$('utcAddBtn'),$('utcImportBtn'),...document.querySelectorAll('[data-utc-plus]')].forEach(el=>el.disabled=active);
+ [$('utcLanding'),$('utcAddBtn'),$('utcImportBtn'),$('utcPlusMin'),$('utcPlusBtn'),...document.querySelectorAll('[data-utc-plus]')].forEach(el=>el.disabled=active);
  utcRows.forEach(r=>[r.nameInput,r.timeInput,r.delBtn].forEach(el=>el.disabled=active));
 }
 function startUtc(){
@@ -756,6 +756,14 @@ function loadUtc(){
 $('utcLanding').addEventListener('input',onUtcInput);
 $('utcLanding').addEventListener('blur',()=>{const s=parseClock($('utcLanding').value);if(s!==null&&$('utcLanding').value!==fmtClock(s)){$('utcLanding').value=fmtClock(s);onUtcInput();}});
 document.querySelectorAll('[data-utc-plus]').forEach(b=>b.addEventListener('click',()=>setLandingFromNow(Number(b.dataset.utcPlus))));
+// 好きな分数を指定して「今からN分後」を入れる
+function applyCustomPlus(){
+ const raw=String($('utcPlusMin').value).trim().replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));const min=Number(raw);
+ if(!raw||!Number.isInteger(min)||min<1||min>1440){$('utcError').textContent='「今から」の分数は1〜1440の整数で入力してください。';return;}
+ setLandingFromNow(min);
+}
+$('utcPlusBtn').addEventListener('click',applyCustomPlus);
+$('utcPlusMin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyCustomPlus();}});
 document.querySelectorAll('[data-utc-offset]').forEach(b=>b.addEventListener('click',()=>adjustUtcOffset(Number(b.dataset.utcOffset))));
 $('utcAddBtn').addEventListener('click',()=>{addUtcRow();onUtcInput();});
 $('utcImportBtn').addEventListener('click',importSyncPlayers);
