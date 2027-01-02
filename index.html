@@ -414,7 +414,7 @@ function addEnemyCard(name='',time='',start='2:00',mode='rally',landVal='0:30'){
  head.append(nameInput,timeInput,delBtn);
  const fromRow=document.createElement('div');fromRow.className='start-from';
  const fromLabel=document.createElement('span');fromLabel.className='hint';fromLabel.textContent='集結残時間';
- const fromBtns=['3:30','3:00','2:30','2:00','1:00','0:30'].map(v=>{const b=document.createElement('button');b.type='button';b.className='small';b.textContent=v;return b;});
+ const fromBtns=['4:00','3:30','3:00','2:30','2:00','1:00','0:30'].map(v=>{const b=document.createElement('button');b.type='button';b.className='small';b.textContent=v;return b;});
  const fromInput=document.createElement('input');fromInput.type='text';fromInput.className='time-input';fromInput.inputMode='decimal';fromInput.value=start;fromInput.setAttribute('aria-label','集結残時間（開始を押すときの集結の残り時間）');
  fromRow.append(fromLabel,...fromBtns,fromInput);
  // 開始の基準：集結中（集結残時間）／行軍中（敵の着弾までの残り）
